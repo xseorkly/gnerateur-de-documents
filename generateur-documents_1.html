@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GénéDoc — Générateur de Documents</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1a2e; --paper: #f8f5ef; --cream: #ede9e0;
+    --gold: #c9a84c; --gold-light: #f0d98a; --sage: #4a6741; --border: #d4cfc4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--paper); color: var(--ink); min-height: 100vh; }
+  header { background: var(--ink); color: var(--paper); padding: 1.4rem 2.5rem; display: flex; align-items: center; gap: 1.2rem; border-bottom: 3px solid var(--gold); }
+  header .logo-icon { width: 42px; height: 42px; background: var(--gold); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; }
+  header h1 { font-family: 'Playfair Display', serif; font-size: 1.6rem; letter-spacing: 0.02em; }
+  header p { font-size: 0.82rem; opacity: 0.6; margin-top: 2px; }
+  .app { display: grid; grid-template-columns: 340px 1fr; min-height: calc(100vh - 70px); }
+  aside { background: white; border-right: 1px solid var(--border); padding: 1.8rem 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; overflow-y: auto; }
+  .section-title { font-family: 'Playfair Display', serif; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); margin-bottom: 0.8rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--cream); }
+  label { font-size: 0.82rem; font-weight: 500; color: #555; display: block; margin-bottom: 4px; }
+  input[type="text"], input[type="tel"], textarea, select { width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 6px; font-family: 'DM Sans', sans-serif; font-size: 0.85rem; background: var(--paper); color: var(--ink); transition: border-color 0.2s; outline: none; }
+  input[type="text"]:focus, input[type="tel"]:focus, textarea:focus, select:focus { border-color: var(--gold); background: white; }
+  textarea { resize: vertical; min-height: 70px; }
+  .field { margin-bottom: 0.9rem; }
+  .img-upload { border: 2px dashed var(--border); border-radius: 8px; padding: 1rem; text-align: center; cursor: pointer; transition: all 0.2s; background: var(--paper); position: relative; overflow: hidden; }
+  .img-upload:hover { border-color: var(--gold); }
+  .img-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .img-upload .icon { font-size: 1.6rem; margin-bottom: 4px; }
+  .img-upload p { font-size: 0.78rem; color: #888; }
+  .img-upload .preview { max-height: 60px; max-width: 100%; object-fit: contain; margin-bottom: 4px; border-radius: 4px; }
+  .style-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 6px; }
+  .style-thumb { border: 2px solid var(--border); border-radius: 8px; padding: 7px 5px 6px; cursor: pointer; text-align: center; transition: all 0.2s; background: white; font-size: 0.68rem; font-weight: 500; color: #555; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .style-thumb:hover { border-color: var(--gold); transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,0,0,.08); }
+  .style-thumb.active { border-color: var(--gold); background: #fdf9ee; color: var(--ink); box-shadow: 0 3px 10px rgba(201,168,76,.25); }
+  .style-thumb .swatch { width: 100%; height: 30px; border-radius: 4px; }
+  main { padding: 2rem; display: flex; flex-direction: column; gap: 2rem; }
+  .step-card { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 1.6rem; position: relative; }
+  .step-badge { position: absolute; top: -12px; left: 20px; background: var(--ink); color: var(--gold); font-family: 'Playfair Display', serif; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; padding: 3px 12px; border-radius: 20px; text-transform: uppercase; }
+  .step-card h2 { font-family: 'Playfair Display', serif; font-size: 1.15rem; margin-bottom: 1rem; color: var(--ink); }
+  #bodyEditor { width: 100%; min-height: 180px; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; line-height: 1.7; background: var(--paper); resize: vertical; outline: none; transition: border-color 0.2s; }
+  #bodyEditor:focus { border-color: var(--gold); background: white; }
+  .tag-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.8rem; }
+  .tag-pill { background: var(--ink); color: var(--gold-light); font-size: 0.76rem; padding: 3px 10px; border-radius: 20px; cursor: pointer; font-family: monospace; transition: background 0.15s; user-select: none; }
+  .tag-pill:hover { background: var(--gold); color: var(--ink); }
+  .drop-zone { border: 2px dashed var(--border); border-radius: 10px; padding: 2rem; text-align: center; cursor: pointer; transition: all 0.25s; background: var(--paper); position: relative; }
+  .drop-zone.drag-over { border-color: var(--gold); background: #fdf9ee; }
+  .drop-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .drop-zone .dz-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+  .drop-zone h3 { font-family: 'Playfair Display', serif; font-size: 1rem; color: var(--ink); }
+  .drop-zone p { font-size: 0.8rem; color: #888; margin-top: 4px; }
+  .table-wrap { overflow-x: auto; margin-top: 1rem; border-radius: 8px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  thead { background: var(--ink); color: var(--paper); }
+  th { padding: 0.6rem 0.9rem; text-align: left; font-weight: 500; letter-spacing: 0.04em; white-space: nowrap; }
+  td { padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--cream); white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tr:nth-child(even) { background: #faf8f4; }
+  .row-num { color: #aaa; font-size: 0.75rem; width: 32px; }
+  .gen-row { display: flex; align-items: center; gap: 1rem; background: var(--ink); border-radius: 10px; padding: 1rem 1.5rem; }
+  .gen-row p { color: var(--paper); font-size: 0.85rem; flex: 1; opacity: 0.85; }
+  .btn-gen { background: var(--gold); color: var(--ink); border: none; padding: 0.7rem 1.6rem; border-radius: 8px; font-family: 'Playfair Display', serif; font-size: 0.95rem; font-weight: 700; cursor: pointer; white-space: nowrap; transition: all 0.2s; }
+  .btn-gen:hover { background: var(--gold-light); transform: translateY(-1px); }
+  .btn-dl { background: var(--sage); color: white; border: none; padding: 4px 10px; border-radius: 5px; font-size: 0.76rem; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: background 0.15s; }
+  .btn-dl:hover { background: #3a5432; }
+  #docTitle { font-family: 'Playfair Display', serif; font-size: 1.1rem; padding: 0.6rem 1rem; border: 1px solid var(--border); border-radius: 8px; width: 100%; background: var(--paper); color: var(--ink); outline: none; transition: border-color 0.2s; }
+  #docTitle:focus { border-color: var(--gold); background: white; }
+  .hint { font-size: 0.75rem; color: #999; margin-top: 5px; }
+  .info-bar { background: #eef6ec; border: 1px solid #b8d9b2; border-radius: 8px; padding: 0.7rem 1rem; font-size: 0.82rem; color: var(--sage); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+  #toast { position: fixed; bottom: 2rem; right: 2rem; background: var(--sage); color: white; padding: 0.75rem 1.4rem; border-radius: 8px; font-size: 0.85rem; font-weight: 500; opacity: 0; transform: translateY(10px); transition: all 0.3s; pointer-events: none; z-index: 999; max-width: 360px; }
+  #toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo-icon">📄</div>
+  <div><h1>GénéDoc</h1><p>Générateur de documents PDF depuis Excel — 12 styles disponibles</p></div>
+</header>
+<div class="app">
+  <aside>
+    <div>
+      <div class="section-title">🏛️ En-tête établissement</div>
+      <div class="field">
+        <label>Logo</label>
+        <div class="img-upload"><input type="file" accept="image/*" id="logoInput" onchange="handleImage('logo',this)"><img id="logoPreview" class="preview" style="display:none"><div id="logoPlaceholder"><div class="icon">🖼️</div><p>Cliquer pour ajouter</p></div></div>
+      </div>
+      <div class="field"><label>Nom de l'établissement</label><input type="text" id="schoolName" placeholder="Ex: Lycée Ibn Khaldoun"></div>
+      <div class="field"><label>Adresse</label><textarea id="address" rows="2" placeholder="Rue, Ville, Pays…"></textarea></div>
+      <div class="field"><label>Téléphone</label><input type="tel" id="phone" placeholder="+212 5xx xx xx xx"></div>
+      <div class="field"><label>Année scolaire</label><input type="text" id="schoolYear" placeholder="2024 / 2025"></div>
+    </div>
+    <div>
+      <div class="section-title">✍️ Signature</div>
+      <div class="field"><label>Image signature / cachet</label><div class="img-upload"><input type="file" accept="image/*" id="sigInput" onchange="handleImage('sig',this)"><img id="sigPreview" class="preview" style="display:none"><div id="sigPlaceholder"><div class="icon">✒️</div><p>Cliquer pour ajouter</p></div></div></div>
+      <div class="field"><label>Nom du signataire</label><input type="text" id="signerName" placeholder="Ex: M. Ahmed Benali"></div>
+      <div class="field"><label>Titre du signataire</label><input type="text" id="signerTitle" placeholder="Ex: Directeur"></div>
+    </div>
+    <div>
+      <div class="section-title">🎨 Style du document</div>
+      <p style="font-size:.74rem;color:#888;margin-bottom:8px;">Sélectionnez un style visuel :</p>
+      <div class="style-grid" id="styleGrid"></div>
+    </div>
+  </aside>
+  <main>
+    <div class="step-card">
+      <span class="step-badge">Étape 1 — Titre</span>
+      <h2>Titre du document</h2>
+      <input type="text" id="docTitle" placeholder="Ex: Certificat de Scolarité, Diplôme, Attestation…">
+    </div>
+    <div class="step-card">
+      <span class="step-badge">Étape 2 — Corps du message</span>
+      <h2>Corps du message</h2>
+      <p class="hint" style="margin-bottom:.8rem;">Rédigez le texte. Utilisez <code>{{COLONNE}}</code> pour insérer les données Excel. Cliquez sur une balise pour l'insérer dans le texte.</p>
+      <textarea id="bodyEditor" placeholder="Ex : Je soussigné, certifie que l'élève {{NOM}} {{PRENOM}}, né(e) le {{DATE_NAISSANCE}}, est régulièrement inscrit(e) en classe de {{CLASSE}}.&#10;&#10;Ce certificat est délivré à la demande de l'intéressé(e) pour servir et valoir ce que de droit."></textarea>
+      <div id="tagPills" class="tag-pills"><span style="font-size:.75rem;color:#aaa;align-self:center;">⬅ Importez un Excel pour voir les balises</span></div>
+    </div>
+    <div class="step-card">
+      <span class="step-badge">Étape 3 — Données Excel</span>
+      <h2>Fichier Excel des personnes</h2>
+      <div class="drop-zone" id="dropZone">
+        <input type="file" accept=".xlsx,.xls,.csv" id="excelInput" onchange="handleExcel(this.files[0])">
+        <div class="dz-icon">📊</div>
+        <h3>Glisser-déposer votre fichier Excel ici</h3>
+        <p>ou cliquer pour parcourir — .xlsx, .xls, .csv</p>
+      </div>
+      <div id="tableContainer" style="display:none">
+        <div class="info-bar">✅ <span id="infoText"></span></div>
+        <div class="table-wrap"><table><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table></div>
+      </div>
+    </div>
+    <div class="gen-row" id="genRow" style="display:none">
+      <p id="genInfo">Prêt à générer.</p>
+      <button class="btn-gen" onclick="generateAll()">⬇ Tout télécharger (ZIP)</button>
+    </div>
+  </main>
+</div>
+<div id="toast"></div>
+
+<script>
+const { jsPDF } = window.jspdf;
+let logoBase64=null, sigBase64=null, excelData=[], headers=[], selectedStyle=0;
+
+const STYLES=[
+  {name:"Classique Officiel",   emoji:"🏛️", swatch:"linear-gradient(135deg,#f8f5ef 55%,#c9a84c 100%)"},
+  {name:"Royal Prestige",       emoji:"👑", swatch:"linear-gradient(135deg,#4a1040 50%,#c9a84c 100%)"},
+  {name:"Moderne Épuré",        emoji:"◻️", swatch:"linear-gradient(135deg,#f0f4ff 50%,#2d6a9f 100%)"},
+  {name:"Art Déco",             emoji:"🔷", swatch:"linear-gradient(135deg,#1a1a2e 50%,#e8b84b 100%)"},
+  {name:"Nature & Verdure",     emoji:"🌿", swatch:"linear-gradient(135deg,#e8f5e9 50%,#2e7d32 100%)"},
+  {name:"Élégance Marine",      emoji:"⚓", swatch:"linear-gradient(135deg,#e3f2fd 50%,#0d47a1 100%)"},
+  {name:"Académique Tricolore", emoji:"🎓", swatch:"linear-gradient(90deg,#002395 33%,#f5f5f5 33% 66%,#ed2939 66%)"},
+  {name:"Arabesque Oriental",   emoji:"☪️", swatch:"linear-gradient(135deg,#2c1654 50%,#d4a520 100%)"},
+  {name:"Parchemin Antique",    emoji:"📜", swatch:"linear-gradient(135deg,#d4b896 50%,#8b4513 100%)"},
+  {name:"Luxe Corporate",       emoji:"💼", swatch:"linear-gradient(135deg,#1c1c1c 50%,#c0a060 100%)"},
+  {name:"Pastel Doux",          emoji:"🌸", swatch:"linear-gradient(135deg,#fff0f5 50%,#e91e8c 100%)"},
+  {name:"Institutionnel Vert",  emoji:"🏫", swatch:"linear-gradient(135deg,#e0f2e9 50%,#1b5e20 100%)"},
+];
+
+function buildStyleGrid(){
+  document.getElementById('styleGrid').innerHTML=STYLES.map((s,i)=>`
+    <div class="style-thumb${i===0?' active':''}" onclick="selectStyle(${i})" title="${s.name}">
+      <div class="swatch" style="background:${s.swatch}"></div>
+      <span>${s.emoji} ${s.name}</span>
+    </div>`).join('');
+}
+buildStyleGrid();
+
+function selectStyle(i){
+  selectedStyle=i;
+  document.querySelectorAll('.style-thumb').forEach((el,j)=>el.classList.toggle('active',j===i));
+}
+
+function handleImage(type,input){
+  const file=input.files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onload=e=>{
+    const d=e.target.result;
+    if(type==='logo'){logoBase64=d;document.getElementById('logoPreview').src=d;document.getElementById('logoPreview').style.display='block';document.getElementById('logoPlaceholder').style.display='none';}
+    else{sigBase64=d;document.getElementById('sigPreview').src=d;document.getElementById('sigPreview').style.display='block';document.getElementById('sigPlaceholder').style.display='none';}
+  };
+  r.readAsDataURL(file);
+}
+
+const dz=document.getElementById('dropZone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag-over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f)handleExcel(f);});
+
+function handleExcel(file){
+  if(!file) return;
+  const r=new FileReader();
+  r.onload=e=>{
+    const wb=XLSX.read(e.target.result,{type:'binary'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+    if(raw.length<2) return alert('Fichier vide.');
+    headers=raw[0].map(h=>String(h).trim());
+    excelData=raw.slice(1).filter(r=>r.some(c=>c!==''));
+    renderTable(); renderTagPills();
+    document.getElementById('genRow').style.display='flex';
+    document.getElementById('genInfo').textContent=`${excelData.length} ligne(s) → ${excelData.length} PDF à générer.`;
+  };
+  r.readAsBinaryString(file);
+}
+
+function renderTable(){
+  document.getElementById('tableContainer').style.display='block';
+  document.getElementById('infoText').textContent=`${excelData.length} ligne(s) — ${headers.length} colonne(s)`;
+  document.getElementById('tableHead').innerHTML='<tr><th class="row-num">#</th>'+headers.map(h=>`<th>${h}</th>`).join('')+'<th>PDF</th></tr>';
+  document.getElementById('tableBody').innerHTML=excelData.map((row,i)=>`<tr><td class="row-num">${i+1}</td>${headers.map((_,j)=>`<td>${row[j]??''}</td>`).join('')}<td><button class="btn-dl" onclick="generateOne(${i})">⬇</button></td></tr>`).join('');
+}
+
+function renderTagPills(){
+  document.getElementById('tagPills').innerHTML=headers.map(h=>`<span class="tag-pill" onclick="insertTag('{{${h}}}')" >{{${h}}}</span>`).join('');
+}
+
+function insertTag(tag){
+  const ta=document.getElementById('bodyEditor');
+  const s=ta.selectionStart,e=ta.selectionEnd;
+  ta.value=ta.value.slice(0,s)+tag+ta.value.slice(e);
+  ta.selectionStart=ta.selectionEnd=s+tag.length; ta.focus();
+}
+
+// ══ COMMON DATA ══
+function getData(idx){
+  const row=excelData[idx], obj={};
+  headers.forEach((h,i)=>obj[h]=String(row[i]??''));
+  const get=id=>document.getElementById(id).value.trim();
+  const tpl=get('bodyEditor');
+  return {
+    obj, schoolName:get('schoolName'), address:get('address'), phone:get('phone'),
+    schoolYear:get('schoolYear'), docTitle:get('docTitle')||'Document',
+    signerName:get('signerName'), signerTitle:get('signerTitle'),
+    body:tpl.replace(/\{\{([^}]+)\}\}/g,(_,k)=>obj[k.trim()]??`{{${k}}}`),
+    today:new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric'})
+  };
+}
+
+function addImg(doc,b64,x,y,w,h){
+  if(!b64) return;
+  try{const e=b64.split(';')[0].split('/')[1].toUpperCase().replace('JPEG','JPG');doc.addImage(b64,e,x,y,w,h,'','FAST');}catch(e){}
+}
+
+function bodyLines(doc,body,mL,cW,lh,y,H){
+  const lines=doc.splitTextToSize(body,cW);
+  lines.forEach(l=>{if(y+lh>H-48){doc.addPage();y=20;}doc.text(l,mL,y);y+=lh;});
+  return y;
+}
+
+// ══ STYLE 0: Classique Officiel ══
+function s0(d){
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,H=297,mL=20,mR=20,cW=170;
+  doc.setFillColor(248,245,239);doc.rect(0,0,W,H,'F');
+  doc.setDrawColor(201,168,76);doc.setLineWidth(1.5);doc.rect(10,10,W-20,H-20);
+  doc.setLineWidth(0.4);doc.rect(12,12,W-24,H-24);
+  let y=22;
+  addImg(doc,logoBase64,mL,y,28,18);
+  doc.setFont('times','bold');doc.setFontSize(13);doc.setTextColor(26,26,46);
+  if(d.schoolName)doc.text(d.schoolName,W/2,y+6,{align:'center'});
+  doc.setFont('times','normal');doc.setFontSize(9);doc.setTextColor(80,80,80);
+  if(d.address){const al=doc.splitTextToSize(d.address,cW-40);al.forEach((l,i)=>doc.text(l,W/2,y+12+i*4.5,{align:'center'}));y+=4.5*(al.length-1);}
+  if(d.phone)doc.text(`Tél : ${d.phone}`,W/2,y+17,{align:'center'});
+  if(d.schoolYear)doc.text(`Année scolaire : ${d.schoolYear}`,W/2,y+22,{align:'center'});
+  y+=32;
+  doc.setDrawColor(201,168,76);doc.setLineWidth(0.6);doc.line(mL,y,W-mR,y);y+=10;
+  doc.setFont('times','bold');doc.setFontSize(18);doc.setTextColor(26,26,46);
+  doc.text(d.docTitle.toUpperCase(),W/2,y,{align:'center'});y+=4;
+  const tw=doc.getTextWidth(d.docTitle.toUpperCase());
+  doc.setDrawColor(201,168,76);doc.setLineWidth(0.8);doc.line(W/2-tw/2,y,W/2+tw/2,y);y+=14;
+  doc.setFont('times','normal');doc.setFontSize(11);doc.setTextColor(30,30,30);
+  y=bodyLines(doc,d.body,mL,cW,6.5,y,H);y+=14;
+  const sx=W-mR-60;
+  addImg(doc,sigBase64,sx,y-5,50,20);y+=18;
+  doc.setFont('times','bold');doc.setFontSize(9);doc.setTextColor(26,26,46);
+  if(d.signerName)doc.text(d.signerName,sx+25,y,{align:'center'});
+  if(d.signerTitle){doc.setFont('times','italic');doc.setFontSize(8);doc.text(d.signerTitle,sx+25,y+5,{align:'center'});}
+  doc.setFont('times','italic');doc.setFontSize(7.5);doc.setTextColor(160,160,160);
+  doc.text(`Document généré le ${d.today}`,W/2,H-16,{align:'center'});
+  return doc;
+}
+
+// ══ STYLE 1: Royal Prestige ══
+function s1(d){
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,H=297,mL=22,mR=22,cW=166;
+  doc.setFillColor(248,244,240);doc.rect(0,0,W,H,'F');
+  doc.setFillColor(74,16,64);doc.rect(0,0,W,55,'F');
+  doc.setFillColor(201,168,76);doc.rect(0,53,W,3,'F');
+  doc.setDrawColor(201,168,76);doc.setLineWidth(0.8);doc.rect(14,14,W-28,H-28);
+  [[14,14],[W-14,14],[14,H-14],[W-14,H-14]].forEach(([cx,cy])=>{
+    const s=10;doc.setLineWidth(1.2);
+    doc.line(cx,cy,cx+s*(cx<W/2?1:-1),cy);doc.line(cx,cy,cx,cy+s*(cy<H/2?1:-1));
+  });
+  let y=14;
+  addImg(doc,logoBase64,mL,y+2,22,16);
+  doc.setFont('times','bold');doc.setFontSize(14);doc.setTextColor(240,220,160);
+  if(d.schoolName)doc.text(d.schoolName,W/2,y+12,{align:'center'});
+  doc.setFont('times','normal');doc.setFontSize(8);doc.setTextColor(200,180,140);
+  if(d.address){const al=doc.splitTextToSize(d.address,cW);al.forEach((l,i)=>doc.text(l,W/2,y+20+i*4,{align:'center'}));}
+  if(d.phone)doc.text(`Tél : ${d.phone}`,W/2,y+32,{align:'center'});
+  if(d.schoolYear)doc.text(`A.S : ${d.schoolYear}`,W/2,y+37,{align:'center'});
+  y=68;
+  doc.setFontSize(16);doc.setTextColor(201,168,76);doc.text('✦  ✦  ✦',W/2,y,{align:'center'});y+=12;
+  doc.setFont('times','bold');doc.setFontSize(20);doc.setTextColor(74,16,64);
+  doc.text(d.docTitle.toUpperCase(),W/2,y,{align:'center'});y+=5;
+  const tw=doc.getTextWidth(d.docTitle.toUpperCase());
+  doc.setDrawColor(201,168,76);doc.setLineWidth(1);doc.line(W/2-tw/2-4,y,W/2+tw/2+4,y);
+  doc.setLineWidth(0.3);doc.line(W/2-tw/2-4,y+2,W/2+tw/2+4,y+2);y+=12;
+  doc.setFont('times','normal');doc.setFontSize(11);doc.setTextColor(30,10,25);
+  y=bodyLines(doc,d.body,mL,cW,6.5,y,H);y+=16;
+  const sx=W-mR-55;
+  doc.setFillColor(74,16,64);doc.setDrawColor(201,168,76);doc.setLineWidth(0.5);
+  doc.roundedRect(sx-5,y-8,65,30,3,3,'FD');
+  addImg(doc,sigBase64,sx,y-5,50,18);
+  doc.setFont('times','bold');doc.setFontSize(8);doc.setTextColor(240,220,160);
+  if(d.signerName)doc.text(d.signerName,sx+27,y+15,{align:'center'});
+  if(d.signerTitle){doc.setFont('times','italic');doc.setFontSize(7);doc.setTextColor(200,180,140);doc.text(d.signerTitle,sx+27,y+20,{align:'center'});}
+  doc.setFont('times','italic');doc.setFontSize(7.5);doc.setTextColor(160,140,155);
+  doc.text(`Émis le ${d.today}`,W/2,H-18,{align:'center'});
+  return doc;
+}
+
+// ══ STYLE 2: Moderne Épuré ══
+function s2(d){
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,H=297,mL=25,mR=25,cW=160;
+  doc.setFillColor(255,255,255);doc.rect(0,0,W,H,'F');
+  doc.setFillColor(45,106,159);doc.rect(0,0,8,H,'F');
+  doc.setFillColor(30,70,120);doc.rect(0,0,8,60,'F');
+  let y=22;
+  addImg(doc,logoBase64,mL,y,24,16);
+  doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(30,70,120);
+  if(d.schoolName)doc.text(d.schoolName,mL,y+6);
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(100,100,100);
+  if(d.address){const al=doc.splitTextToSize(d.address,cW);al.forEach((l,i)=>doc.text(l,mL,y+14+i*4));}
+  if(d.phone)doc.text(`T : ${d.phone}`,mL,y+26);
+  if(d.schoolYear)doc.text(`Année : ${d.schoolYear}`,mL,y+32);
+  y=60;
+  doc.setDrawColor(200,210,220);doc.setLineWidth(0.4);doc.line(mL,y,W-mR,y);y+=12;
+  doc.setFont('helvetica','bold');doc.setFontSize(22);doc.setTextColor(30,70,120);
+  doc.text(d.docTitle,mL,y);y+=5;
+  doc.setFillColor(45,106,159);doc.rect(mL,y,40,2,'F');y+=10;
+  doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.setTextColor(40,40,40);
+  y=bodyLines(doc,d.body,mL,cW,6,y,H);y+=16;
+  doc.setDrawColor(200,210,220);doc.setLineWidth(0.4);doc.line(W-mR-70,y,W-mR,y);y+=4;
+  addImg(doc,sigBase64,W-mR-65,y,55,18);
+  doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(30,70,120);
+  if(d.signerName)doc.text(d.signerName,W-mR-35,y+22,{align:'center'});
+  if(d.signerTitle){doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(100,100,100);doc.text(d.signerTitle,W-mR-35,y+27,{align:'center'});}
+  doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(180,180,180);
+  doc.text(d.today,W-mR,H-12,{align:'right'});
+  return doc;
+}
+
+// ══ STYLE 3: Art Déco ══
+function s3(d){
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,H=297,mL=20,mR=20,cW=170;
+  doc.setFillColor(16,16,28);doc.rect(0,0,W,H,'F');
+  doc.setDrawColor(201,168,76);doc.setLineWidth(2);doc.rect(8,8,W-16,H-16);
+  doc.setLineWidth(0.5);doc.rect(11,11,W-22,H-22);
+  const cx=W/2,ty=22;
+  doc.setLineWidth(1);
+  [0,5,10].forEach(o=>{doc.line(cx-28+o,ty,cx,ty-7+o/2);doc.line(cx,ty-7+o/2,cx+28-o,ty);});
+  let y=34;
+  addImg(doc,logoBase64,mL,y,22,16);
+  doc.setFont('times','bold');doc.setFontSize(13);doc.setTextColor(232,184,75);
+  if(d.schoolName)doc.text(d.schoolName,W/2,y+5,{align:'center'});
+  doc.setFont('times','normal');doc.setFontSize(8);doc.setTextColor(180,160,100);
+  if(d.address){const al=doc.splitTextToSize(d.address,cW);al.forEach((l,i)=>doc.text(l,W/2,y+12+i*4,{align:'center'}));}
+  if(d.phone)doc.text(`Tél : ${d.phone}`,W/2,y+25,{align:'center'});
+  if(d.schoolYear)doc.text(d.schoolYear,W/2,y+30,{align:'center'});
+  y+=43;
+  doc.setFillColor(201,168,76);doc.rect(mL,y-5,cW,14,'F');
+  doc.setFont('times','bold');doc.setFontSize(16);doc.setTextColor(16,16,28);
+  doc.text(d.docTitle.toUpperCase(),W/2,y+4,{align:'center'});y+=20;
+  doc.setDrawColor(201,168,76);doc.setLineWidth(0.4);
+  doc.line(mL,y,W/2-10,y);doc.line(W/2+10,y,W-mR,y);
+  doc.setFontSize(10);doc.setTextColor(201,168,76);doc.text('◆',W/2,y+1,{align:'center'});y+=10;
+  doc.setFont('times','normal');doc.setFontSize(11);doc.setTextColor(230,225,215);
+  y=bodyLines(doc,d.body,mL,cW,6.5,y,H);y+=14;
+  const sx=W-mR-60;
+  doc.setDrawColor(201,168,76);doc.setLineWidth(0.5);doc.line(sx,y,sx+55,y);y+=3;
+  addImg(doc,sigBase64,sx,y,50,18);y+=20;
+  doc.setFont('times','bold');doc.setFontSize(8);doc.setTextColor(232,184,75);
+  if(d.signerName)doc.text(d.signerName,sx+27,y,{align:'center'});
+  if(d.signerTitle){doc.setFont('times','italic');doc.setFontSize(7);doc.setTextColor(180,160,100);doc.text(d.signerTitle,sx+27,y+5,{align:'center'});}
+  doc.setFont('times','italic');doc.setFontSize(7);doc.setTextColor(120,110,80);
+  doc.text(d.today,W/2,H-14,{align:'center'});
+  return doc;
+}
+
+// ══ STYLE 4: Nature & Verdure ══
+function s4(d){
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,H=297,mL=22,mR=22,cW=166;
+  doc.setFillColor(244,251,244);doc.rect(0,0,W,H,'F');
+  doc.setFillColor(46,125,50);doc.rect(0,0,W,50,'F');
+  doc.setFillColor(129,199,132);doc.rect(0,48,W,3,'F');
+  doc.setFillColor(255,255,255);doc.setDrawColor(46,125,50);doc.setLineWidth(0.4);
+  doc.rect(mL-2,56,W-mL*2+4,H-70,'FD');
+  let y=14;
+  addImg(doc,logoBase64,mL,y,22,16);
+  doc.setFont('times','bold');doc.setFontSize(14);doc.setTextColor(255,255,255);
+  if(d.schoolName)doc.text(d.schoolName,W/2,y+8,{align:'center'});
+  doc.setFont('times','normal');doc.setFontSize(8);doc.setTextColor(200,240,200);
+  if(d.address){const al=doc.splitTextToSize(d.address,cW);al.forEach((l,i)=>doc.text(l,W/2,y+16+i*4,{align:'center'}));}
+  if(d.phone)doc.text(`☎ ${d.phone}`,W/2,y+28,{align:'center'});
+  if(d.schoolYear)doc.text(`A.S ${d.schoolYear}`,W/2,y+33,{align:'center'});
+  y=68;
+  doc.setFont('times','bold');doc.setFontSize(18);doc.setTextColor(46,125,50);
+  doc.text(d.docTitle.toUpperCase(),W/2,y,{align:'center'});y+=5;
+  const tw=doc.getTextWidth(d.docTitle.toUpperCase());
+  doc.setDrawColor(129,199,132);doc.setLineWidth(1.5);doc.line(W/2-tw/2,y,W/2+tw/2,y);y+=10;
+  doc.setFont('times','normal');doc.setFontSize(11);doc.setTextColor(20,50,20);
+  y=bodyLines(doc,d.body,mL,cW,6.5,y,H);y+=14;
+  const sx=W-mR-60;
+  addImg(doc,sigBase64,sx,y-5,50,20);
+  doc.setFont('times','bold');doc.setFontSize(9);doc.setTextColor(46,125,50);
+  if(d.signerName)doc.text(d.signerName,sx+25,y+16,{align:'center'});
+  if(d.signerTitle){doc.setFont('times','italic');doc.setFontSize(8);doc.setTextColor(100,140,100);doc.text(d.signerTitle,sx+25,y+22,{align:'center'});}
+  doc.setFont('times','italic');doc.setFontSize(7.5);doc.setTextColor(150,180,150);
+  doc.text(`Délivré le ${d.today}`,W/2,H-14,{align:'center'});
+  return doc;
+}
+
+// ══ STYLE 5: Élégance Marine ══
+function s5(d){
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,H=297,mL=20,mR=20,cW=170;
+  doc.setFillColor(240,245,255);doc.rect(0,0,W,H,'F');
+  doc.setFillColor(13,71,161);doc.rect(0,0,W,8,'F');doc.rect(0,H-8,W,8,'F');
+  doc.setFillColor(25,118,210);doc.rect(0,7,W,3,'F');doc.rect(0,H-10,W,3,'F');
+  doc.setDrawColor(13,71,161);doc.setLineWidth(1);doc.rect(14,14,W-28,H-28);
+  doc.setLineWidth(0.3);doc.rect(16,16,W-32,H-32);
+  let y=22;
+  addImg(doc,logoBase64,mL,y,24,18);
+  doc.setFont('times','bold');doc.setFontSize(13);doc.setTextColor(13,71,161);
+  if(d.schoolName)doc.text(d.schoolName,W/2,y+8,{align:'center'});
+  doc.setFont('times','normal');doc.setFontSize(8);doc.setTextColor(70,90,120);
+  if(d.address){const al=doc.splitTextToSize(d.address,cW-30);al.forEach((l,i)=>doc.text(l,W/2,y+15+i*4,{align:'center'}));}
+  if(d.phone)doc.text(`Tél : ${d.phone}`,W/2,y+28,{align:'center'});
+  if(d.schoolYear)doc.text(`Année scolaire : ${d.schoolYear}`,W/2,y+33,{align:'center'});
+  y+=46;
+  doc.setDrawColor(25,118,210);doc.setLineWidth(0.8);doc.line(mL,y,W-mR,y);y+=10;
+  doc.setFont('times','bold');doc.setFontSize(18);doc.setTextColor(13,71,161);
+  doc.text(d.docTitle.toUpperCase(),W/2,y,{align:'center'});y+=5;
+  const tw=doc.getTextWidth(d.docTitle.toUpperCase());
+  doc.setDrawColor(25,118,210);doc.setLineWidth(0.5);doc.line(W/2-tw/2,y,W/2+tw/2,y);y+=12;
+  doc.setFont('times','normal');doc.setFontSize(11);doc.setTextColor(10,30,70);
+  y=bodyLines(doc,d.body,mL,cW,6.5,y,H);y+=14;
+  const sx=W-mR-60;
+  doc.setDrawColor(13,71,161);doc.setLineWidth(0.5);doc.line(sx-2,y-2,sx+58,y-2);
+  addImg(doc,sigBase64,sx,y,50,18);y+=20;
+  doc.setFont('times','bold');doc.setFontSize(9);doc.setTextColor(13,71,161);
+  if(d.signerName)doc.text(d.signerName,sx+27,y,{align:'center'});
+  if(d.signerTitle){doc.setFont('times','italic');doc.setFontSize(8);doc.setTextColor(70,90,120);doc.text(d.signerTitle,sx+27,y+5,{align:'center'});}
+  doc.setFont('times','italic');doc.setFontSize(7.5);doc.setTextColor(140,160,190);
+  doc.text(d.today,W/2,H-14,{align:'center'});
+  return doc;
+}
+
+// ══ STYLE 6: Académique Tricolore ══
+function s6(d){
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,H=297,mL=22,mR=22,cW=166;
+  doc.setFillColor(252,252,252);doc.rect(0,0,W,H,'F');
+  doc.setFillColor(0,35,149);doc.rect(0,0,W/3,8,'F');
+  doc.setFillColor(245,245,245);doc.rect(W/3,0,W/3,8,'F');
+  doc.setFillColor(237,41,57);doc.rect(2*W/3,0,W/3+1,8,'F');
+  doc.setFillColor(0,35,149);doc.rect(0,H-8,W/3,8,'F');
+  doc.setFillColor(245,245,245);doc.rect(W/3,H-8,W/3,8,'F');
+  doc.setFillColor(237,41,57);doc.rect(2*W/3,H-8,W/3+1,8,'F');
+  doc.setDrawColor(200,200,200);doc.setLineWidth(0.5);doc.rect(12,12,W-24,H-24);
+  let y=20;
+  addImg(doc,logoBase64,mL,y,22,16);
+  doc.setFont('times','bold');doc.setFontSize(14);doc.setTextColor(0,35,149);
+  if(d.schoolName)doc.text(d.schoolName,W/2,y+6,{align:'center'});
+  doc.setFont('times','normal');doc.setFontSize(8.5);doc.setTextColor(60,60,60);
+  if(d.address){const al=doc.splitTextToSize(d.address,cW);al.forEach((l,i)=>doc.text(l,W/2,y+13+i*4,{align:'center'}));}
+  if(d.phone)doc.text(`Tél : ${d.phone}`,W/2,y+25,{align:'center'});
+  if(d.schoolYear)doc.text(`Année scolaire : ${d.schoolYear}`,W/2,y+30,{align:'center'});
+  y+=42;
+  doc.setFillColor(0,35,149);doc.rect(mL,y,cW/3,1.5,'F');
+  doc.setFillColor(200,200,200);doc.rect(mL+cW/3,y,cW/3,1.5,'F');
+  doc.setFillColor(237,41,57);doc.rect(mL+2*cW/3,y,cW/3,1.5,'F');
+  y+=10;
+  doc.setFont('times','bold');doc.setFontSize(18);doc.setTextColor(0,35,149);
+  doc.text(d.docTitle.toUpperCase(),W/2,y,{align:'center'});y+=12;
+  doc.setFont('times','normal');doc.setFontSize(11);doc.setTextColor(30,30,30);
+  y=bodyLines(doc,d.body,mL,cW,6.5,y,H);y+=14;
+  const sx=W-mR-60;
+  addImg(doc,sigBase64,sx,y,50,18);y+=20;
+  doc.setFont('times','bold');doc.setFontSize(9);doc.setTextColor(0,35,149);
+  if(d.signerName)doc.text(d.signerName,sx+25,y,{align:'center'});
+  if(d.signerTitle){doc.setFont('times','italic');doc.setFontSize(8);doc.setTextColor(80,80,80);doc.text(d.signerTitle,sx+25,y+5,{align:'center'});}
+  doc.setFont('times','italic');doc.setFontSize(7.5);doc.setTextColor(160,160,160);
+  doc.text(d.today,W/2,H-14,{align:'center'});
+  return doc;
+}
+
+// ══ STYLE 7: Arabesque Oriental ══
+function s7(d){
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,H=297,mL=20,mR=20,cW=170;
+  doc.setFillColor(252,248,240);doc.rect(0,0,W,H,'F');
+  doc.setFillColor(44,22,84);doc.rect(0,0,W,52,'F');
+  doc.setFillColor(212,165,32);doc.rect(0,50,W,4,'F');
+  doc.setFillColor(180,130,20);doc.rect(0,53,W,1,'F');
+  doc.setDrawColor(212,165,32);doc.setLineWidth(1.2);doc.rect(10,10,W-20,H-20);
+  doc.setLineWidth(0.4);doc.rect(13,13,W-26,H-26);
+  let y=14;
+  addImg(doc,logoBase64,mL,y+1,22,16);
+  doc.setFont('times','bold');doc.setFontSize(14);doc.setTextColor(240,210,130);
+  if(d.schoolName)doc.text(d.schoolName,W/2,y+9,{align:'center'});
+  doc.setFont('times','normal');doc.setFontSize(8);doc.setTextColor(195,170,110);
+  if(d.address){const al=doc.splitTextToSize(d.address,cW);al.forEach((l,i)=>doc.text(l,W/2,y+17+i*4,{align:'center'}));}
+  if(d.phone)doc.text(`Tél : ${d.phone}`,W/2,y+30,{align:'center'});
+  if(d.schoolYear)doc.text(`A.S : ${d.schoolYear}`,W/2,y+35,{align:'center'});
+  y=62;
+  doc.setFontSize(14);doc.setTextColor(212,165,32);doc.text('◆  ❖  ◈  ❖  ◆',W/2,y,{align:'center'});y+=12;
+  doc.setFont('times','bold');doc.setFontSize(18);doc.setTextColor(44,22,84);
+  doc.text(d.docTitle.toUpperCase(),W/2,y,{align:'center'});y+=5;
+  const tw=doc.getTextWidth(d.docTitle.toUpperCase());
+  doc.setDrawColor(212,165,32);doc.setLineWidth(1.2);doc.line(W/2-tw/2-2,y,W/2+tw/2+2,y);
+  doc.setLineWidth(0.3);doc.line(W/2-tw/2-5,y+2.5,W/2+tw/2+5,y+2.5);y+=12;
+  doc.setFont('times','normal');doc.setFontSize(11);doc.setTextColor(30,15,55);
+  y=bodyLines(doc,d.body,mL,cW,6.5,y,H);y+=14;
+  const sx=W-mR-60;
+  doc.setFillColor(44,22,84);doc.setDrawColor(212,165,32);doc.setLineWidth(0.5);
+  doc.roundedRect(sx-3,y-6,63,32,2,2,'FD');
+  addImg(doc,sigBase64,sx,y-3,50,18);
+  doc.setFont('times','bold');doc.setFontSize(8);doc.setTextColor(240,210,130);
+  if(d.signerName)doc.text(d.signerName,sx+27,y+17,{align:'center'});
+  if(d.signerTitle){doc.setFont('times','italic');doc.setFontSize(7);doc.setTextColor(195,170,110);doc.text(d.signerTitle,sx+27,y+22,{align:'center'});}
+  doc.setFont('times','italic');doc.setFontSize(7.5);doc.setTextColor(160,140,100);
+  doc.text(`بتاريخ ${d.today}`,W/2,H-15,{align:'center'});
+  return doc;
+}
+
+// ══ STYLE 8: Parchemin Antique ══
+function s8(d){
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,H=297,mL=22,mR=22,cW=166;
+  doc.setFillColor(210,178,138);doc.rect(0,0,W,H,'F');
+  doc.setFillColor(170,130,90);doc.rect(0,0,W,6,'F');doc.rect(0,H-6,W,6,'F');
+  doc.setFillColor(180,140,95);doc.rect(0,0,6,H,'F');doc.rect(W-6,0,6,H,'F');
+  doc.setDrawColor(139,69,19);doc.setLineWidth(1.5);doc.rect(12,12,W-24,H-24);
+  doc.setLineWidth(0.4);doc.rect(15,15,W-30,H-30);
+  let y=22;
+  addImg(doc,logoBase64,mL,y,24,18);
+  doc.setFont('times','bold');doc.setFontSize(13);doc.setTextColor(80,40,10);
+  if(d.schoolName)doc.text(d.schoolName,W/2,y+6,{align:'center'});
+  doc.setFont('times','italic');doc.setFontSize(9);doc.setTextColor(100,60,20);
+  if(d.address){const al=doc.splitTextToSize(d.address,cW-30);al.forEach((l,i)=>doc.text(l,W/2,y+13+i*4.5,{align:'center'}));}
+  if(d.phone)doc.text(`Tél : ${d.phone}`,W/2,y+26,{align:'center'});
+  if(d.schoolYear)doc.text(`Année scolaire : ${d.schoolYear}`,W/2,y+31,{align:'center'});
+  y+=44;
+  doc.setDrawColor(139,69,19);doc.setLineWidth(0.8);doc.line(mL,y,W-mR,y);
+  doc.setLineWidth(0.2);doc.line(mL,y+2,W-mR,y+2);y+=10;
+  doc.setFont('times','bolditalic');doc.setFontSize(20);doc.setTextColor(80,40,10);
+  doc.text(d.docTitle.toUpperCase(),W/2,y,{align:'center'});y+=4;
+  const tw=doc.getTextWidth(d.docTitle.toUpperCase());
+  doc.setDrawColor(139,69,19);doc.setLineWidth(0.6);doc.line(W/2-tw/2,y,W/2+tw/2,y);
+  doc.setLineWidth(0.2);doc.line(W/2-tw/2,y+2,W/2+tw/2,y+2);y+=10;
+  doc.setFont('times','normal');doc.setFontSize(11);doc.setTextColor(60,30,5);
+  y=bodyLines(doc,d.body,mL,cW,6.5,y,H);y+=14;
+  const sx=W-mR-62;
+  doc.setDrawColor(139,69,19);doc.setLineWidth(0.5);doc.line(sx,y-2,sx+58,y-2);
+  addImg(doc,sigBase64,sx,y,50,18);y+=20;
+  doc.setFont('times','bold');doc.setFontSize(9);doc.setTextColor(80,40,10);
+  if(d.signerName)doc.text(d.signerName,sx+27,y,{align:'center'});
+  if(d.signerTitle){doc.setFont('times','italic');doc.setFontSize(8);doc.setTextColor(110,70,30);doc.text(d.signerTitle,sx+27,y+5,{align:'center'});}
+  doc.setFont('times','italic');doc.setFontSize(8);doc.setTextColor(130,90,50);
+  doc.text(`Fait ce ${d.today}`,W/2,H-14,{align:'center'});
+  return doc;
+}
+
+// ══ STYLE 9: Luxe Corporate ══
+function s9(d){
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,H=297,mL=22,mR=22,cW=166;
+  doc.setFillColor(28,28,28);doc.rect(0,0,W,H,'F');
+  doc.setDrawColor(192,160,96);doc.setLineWidth(2);doc.rect(8,8,W-16,H-16);
+  doc.setLineWidth(0.4);doc.rect(11,11,W-22,H-22);
+  doc.setFillColor(40,38,32);doc.rect(12,12,W-24,55,'F');
+  doc.setFillColor(192,160,96);doc.rect(12,66,W-24,1.5,'F');
+  let y=22;
+  addImg(doc,logoBase64,mL,y,22,16);
+  doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(192,160,96);
+  if(d.schoolName)doc.text(d.schoolName,W/2,y+6,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(160,148,120);
+  if(d.address){const al=doc.splitTextToSize(d.address,cW);al.forEach((l,i)=>doc.text(l,W/2,y+13+i*4,{align:'center'}));}
+  if(d.phone)doc.text(d.phone,W/2,y+26,{align:'center'});
+  if(d.schoolYear)doc.text(d.schoolYear,W/2,y+31,{align:'center'});
+  y=76;
+  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.setTextColor(192,160,96);
+  doc.text(d.docTitle.toUpperCase(),W/2,y,{align:'center'});y+=5;
+  const tw=doc.getTextWidth(d.docTitle.toUpperCase());
+  doc.setDrawColor(192,160,96);doc.setLineWidth(1);doc.line(W/2-tw/2,y,W/2+tw/2,y);y+=12;
+  doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.setTextColor(220,215,200);
+  y=bodyLines(doc,d.body,mL,cW,6.5,y,H);y+=14;
+  const sx=W-mR-62;
+  doc.setFillColor(40,38,32);doc.setDrawColor(192,160,96);doc.setLineWidth(0.5);
+  doc.roundedRect(sx-4,y-6,66,32,2,2,'FD');
+  addImg(doc,sigBase64,sx,y-3,50,18);
+  doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(192,160,96);
+  if(d.signerName)doc.text(d.signerName,sx+27,y+17,{align:'center'});
+  if(d.signerTitle){doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(140,130,110);doc.text(d.signerTitle,sx+27,y+22,{align:'center'});}
+  doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(80,75,60);
+  doc.text(d.today,W/2,H-14,{align:'center'});
+  return doc;
+}
+
+// ══ STYLE 10: Pastel Doux ══
+function s10(d){
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,H=297,mL=22,mR=22,cW=166;
+  doc.setFillColor(255,240,248);doc.rect(0,0,W,H,'F');
+  doc.setFillColor(233,30,140);doc.rect(0,0,W,48,'F');
+  doc.setFillColor(255,128,185);doc.rect(0,46,W,3,'F');
+  doc.setFillColor(255,255,255);doc.setDrawColor(255,128,185);doc.setLineWidth(0.5);
+  doc.roundedRect(mL-4,56,W-mL*2+8,H-70,6,6,'FD');
+  let y=14;
+  addImg(doc,logoBase64,mL,y,20,14);
+  doc.setFont('times','bold');doc.setFontSize(13);doc.setTextColor(255,255,255);
+  if(d.schoolName)doc.text(d.schoolName,W/2,y+7,{align:'center'});
+  doc.setFont('times','normal');doc.setFontSize(8);doc.setTextColor(255,200,230);
+  if(d.address){const al=doc.splitTextToSize(d.address,cW);al.forEach((l,i)=>doc.text(l,W/2,y+15+i*4,{align:'center'}));}
+  if(d.phone)doc.text(d.phone,W/2,y+27,{align:'center'});
+  if(d.schoolYear)doc.text(d.schoolYear,W/2,y+32,{align:'center'});
+  y=66;
+  doc.setFontSize(14);doc.setTextColor(233,30,140);doc.text('♥  ♦  ♥',W/2,y,{align:'center'});y+=10;
+  doc.setFont('times','bold');doc.setFontSize(18);doc.setTextColor(180,0,100);
+  doc.text(d.docTitle.toUpperCase(),W/2,y,{align:'center'});y+=5;
+  const tw=doc.getTextWidth(d.docTitle.toUpperCase());
+  doc.setDrawColor(255,128,185);doc.setLineWidth(1.5);doc.line(W/2-tw/2,y,W/2+tw/2,y);y+=12;
+  doc.setFont('times','normal');doc.setFontSize(11);doc.setTextColor(80,20,60);
+  y=bodyLines(doc,d.body,mL,cW,6.5,y,H);y+=14;
+  const sx=W-mR-58;
+  doc.setFillColor(255,220,240);doc.setDrawColor(255,128,185);doc.setLineWidth(0.5);
+  doc.roundedRect(sx-4,y-6,64,32,3,3,'FD');
+  addImg(doc,sigBase64,sx,y-3,50,18);
+  doc.setFont('times','bold');doc.setFontSize(9);doc.setTextColor(180,0,100);
+  if(d.signerName)doc.text(d.signerName,sx+28,y+17,{align:'center'});
+  if(d.signerTitle){doc.setFont('times','italic');doc.setFontSize(8);doc.setTextColor(160,80,120);doc.text(d.signerTitle,sx+28,y+22,{align:'center'});}
+  doc.setFont('times','italic');doc.setFontSize(7.5);doc.setTextColor(200,140,180);
+  doc.text(d.today,W/2,H-14,{align:'center'});
+  return doc;
+}
+
+// ══ STYLE 11: Institutionnel Vert ══
+function s11(d){
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,H=297,rx=65,rw=W-rx-18;
+  doc.setFillColor(245,250,246);doc.rect(0,0,W,H,'F');
+  doc.setFillColor(27,94,32);doc.rect(0,0,55,H,'F');
+  doc.setFillColor(56,142,60);doc.rect(53,0,3,H,'F');
+  // Left column content
+  let y=18;
+  addImg(doc,logoBase64,8,y,38,28);y+=36;
+  doc.setFont('times','bold');doc.setFontSize(8);doc.setTextColor(160,210,160);
+  if(d.schoolName){const sl=doc.splitTextToSize(d.schoolName,40);sl.forEach(l=>{doc.text(l,27,y,{align:'center'});y+=5;});}
+  doc.setFont('times','normal');doc.setFontSize(7);doc.setTextColor(130,180,130);
+  if(d.address){const al=doc.splitTextToSize(d.address,40);al.forEach(l=>{doc.text(l,27,y,{align:'center'});y+=4;});}
+  if(d.phone){y+=2;doc.text(d.phone,27,y,{align:'center'});y+=4;}
+  if(d.schoolYear){doc.text(d.schoolYear,27,y,{align:'center'});}
+  if(sigBase64){addImg(doc,sigBase64,5,H-55,44,22);}
+  // Right content
+  y=24;
+  doc.setFont('times','bold');doc.setFontSize(20);doc.setTextColor(27,94,32);
+  doc.text(d.docTitle.toUpperCase(),rx,y);y+=5;
+  doc.setFillColor(27,94,32);doc.rect(rx,y,50,2,'F');y+=10;
+  doc.setFont('times','normal');doc.setFontSize(11);doc.setTextColor(30,50,30);
+  const lines=doc.splitTextToSize(d.body,rw);
+  const lh=6.5;
+  lines.forEach(l=>{if(y+lh>H-40){doc.addPage();y=20;}doc.text(l,rx,y);y+=lh;});
+  y+=12;
+  doc.setFont('times','bold');doc.setFontSize(9);doc.setTextColor(27,94,32);
+  if(d.signerName)doc.text(d.signerName,rx,y);
+  if(d.signerTitle){doc.setFont('times','italic');doc.setFontSize(8);doc.setTextColor(80,120,80);y+=5;doc.text(d.signerTitle,rx,y);}
+  doc.setFont('times','italic');doc.setFontSize(7.5);doc.setTextColor(150,180,150);
+  doc.text(d.today,W-18,H-12,{align:'right'});
+  return doc;
+}
+
+// ══ DISPATCHER ══
+const BUILDERS=[s0,s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11];
+
+function buildPDF(i){ return BUILDERS[selectedStyle](getData(i)); }
+
+function generateOne(i){
+  const doc=buildPDF(i);
+  const row=excelData[i],obj={};
+  headers.forEach((h,j)=>obj[h]=String(row[j]??''));
+  const parts=headers.slice(0,2).map(h=>obj[h]).filter(Boolean);
+  const fname=(parts.join('_')||`document_${i+1}`).replace(/\s+/g,'_')+'.pdf';
+  doc.save(fname);
+  showToast(`📄 ${fname} téléchargé !\nStyle : ${STYLES[selectedStyle].name}`);
+}
+
+async function generateAll(){
+  if(!excelData.length) return;
+  const zip=new JSZip();
+  const dt=document.getElementById('docTitle').value.trim()||'document';
+  excelData.forEach((row,i)=>{
+    const doc=buildPDF(i),obj={};
+    headers.forEach((h,j)=>obj[h]=String(row[j]??''));
+    const parts=headers.slice(0,2).map(h=>obj[h]).filter(Boolean);
+    const fname=(parts.join('_')||`${dt}_${i+1}`).replace(/\s+/g,'_')+'.pdf';
+    zip.file(fname,doc.output('arraybuffer'));
+  });
+  const blob=await zip.generateAsync({type:'blob'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`${dt.replace(/\s+/g,'_')}_tous.zip`;
+  a.click();
+  showToast(`📦 ${excelData.length} PDFs générés\nStyle : ${STYLES[selectedStyle].name}`);
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3500);
+}
+</script>
+</body>
+</html>
